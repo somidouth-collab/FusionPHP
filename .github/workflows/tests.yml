@@ -17,4 +17,4 @@ jobs:
           php-version: '8.2'
           extensions: pdo_sqlite, sqlite3, mbstring, zip, phar
       - name: Run FusionPHP Test Suite
-        run: php tests/run_all.php
+        run: php -d session.save_path=/tmp tests/run_all.php

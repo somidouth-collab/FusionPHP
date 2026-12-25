@@ -17,3 +17,8 @@
 .env
 *.log
 .DS_Store
+!/installer/plugins/.gitkeep
+!/installer/themes/.gitkeep
+!/public/assets/plugins/.gitkeep
+!/public/assets/themes/.gitkeep
+!/storage/plugins/.gitkeep

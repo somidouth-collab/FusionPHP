@@ -222,10 +222,21 @@ final class ExtensionManager
 
         try {
             $phar = new \PharData($tmpWithExt);
-            if (!isset($phar['manifest.json'])) {
+            $manifestEntry = null;
+            $basePrefix = 'phar://' . str_replace('\\', '/', $phar->getPathName()) . '/';
+            foreach (new \RecursiveIteratorIterator($phar) as $entry) {
+                $full = str_replace('\\', '/', $entry->getPathName());
+                $rel = str_starts_with($full, $basePrefix) ? substr($full, strlen($basePrefix)) : basename($full);
+                $rel = ltrim($rel, './');
+                if ($rel === 'manifest.json' || preg_match('#^[^/]+/manifest\.json$#', $rel)) {
+                    $manifestEntry = $entry;
+                    break;
+                }
+            }
+            if ($manifestEntry === null) {
                 return ['ok' => false, 'error' => 'manifest.json missing at archive root.'];
             }
-            $manifestRaw = file_get_contents($phar['manifest.json']->getPathName());
+            $manifestRaw = file_get_contents($manifestEntry->getPathName());
             $manifest = json_decode($manifestRaw ?: '', true);
             $id = preg_replace('/[^a-z0-9\-_]/i', '', $manifest['id'] ?? '');
             $type = ($manifest['type'] ?? 'plugin') === 'theme' ? 'themes' : 'plugins';
@@ -261,6 +272,18 @@ final class ExtensionManager
         }
 
         $manifestRaw = $zip->getFromName('manifest.json');
+        if ($manifestRaw === false) {
+            $manifestRaw = $zip->getFromName('./manifest.json');
+        }
+        if ($manifestRaw === false) {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = ltrim((string) $zip->getNameIndex($i), './');
+                if ($name === 'manifest.json' || preg_match('#^[^/]+/manifest\.json$#', $name)) {
+                    $manifestRaw = $zip->getFromIndex($i);
+                    break;
+                }
+            }
+        }
         if ($manifestRaw === false) {
             $zip->close();
             return ['ok' => false, 'error' => 'manifest.json missing at zip root.'];

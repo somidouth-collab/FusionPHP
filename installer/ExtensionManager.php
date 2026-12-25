@@ -222,21 +222,27 @@ final class ExtensionManager
 
         try {
             $phar = new \PharData($tmpWithExt);
-            $manifestEntry = null;
             $basePrefix = 'phar://' . str_replace('\\', '/', $phar->getPathName()) . '/';
-            foreach (new \RecursiveIteratorIterator($phar) as $entry) {
+            foreach (new \RecursiveIteratorIterator($phar, \RecursiveIteratorIterator::SELF_FIRST) as $entry) {
                 $full = str_replace('\\', '/', $entry->getPathName());
-                $rel = str_starts_with($full, $basePrefix) ? substr($full, strlen($basePrefix)) : basename($full);
-                $rel = ltrim($rel, './');
-                if ($rel === 'manifest.json' || preg_match('#^[^/]+/manifest\.json$#', $rel)) {
-                    $manifestEntry = $entry;
-                    break;
+                $rel = str_starts_with($full, $basePrefix) ? substr($full, strlen($basePrefix)) : $entry->getFilename();
+                if (str_contains($rel, '..') || str_starts_with($rel, '/') || str_starts_with($rel, '\\')) {
+                    return ['ok' => false, 'error' => 'Unsafe path detected in archive: ' . $rel];
                 }
             }
-            if ($manifestEntry === null) {
+            $phar->extractTo($tmpStage, null, true);
+
+            $pkgRoot = $tmpStage;
+            if (!is_file($pkgRoot . '/manifest.json')) {
+                $entries = array_values(array_diff(scandir($tmpStage) ?: [], ['.', '..']));
+                if (count($entries) === 1 && is_dir($tmpStage . '/' . $entries[0]) && is_file($tmpStage . '/' . $entries[0] . '/manifest.json')) {
+                    $pkgRoot = $tmpStage . '/' . $entries[0];
+                }
+            }
+            if (!is_file($pkgRoot . '/manifest.json')) {
                 return ['ok' => false, 'error' => 'manifest.json missing at archive root.'];
             }
-            $manifestRaw = file_get_contents($manifestEntry->getPathName());
+            $manifestRaw = file_get_contents($pkgRoot . '/manifest.json');
             $manifest = json_decode($manifestRaw ?: '', true);
             $id = preg_replace('/[^a-z0-9\-_]/i', '', $manifest['id'] ?? '');
             $type = ($manifest['type'] ?? 'plugin') === 'theme' ? 'themes' : 'plugins';
@@ -244,15 +250,7 @@ final class ExtensionManager
                 return ['ok' => false, 'error' => 'Invalid manifest id.'];
             }
 
-            foreach (new \RecursiveIteratorIterator($phar) as $entry) {
-                $entryName = str_replace($phar->getPathName() . '/', '', $entry->getPathName());
-                if (str_contains($entryName, '..') || str_starts_with($entryName, '/') || str_starts_with($entryName, '\\')) {
-                    return ['ok' => false, 'error' => 'Unsafe path detected in archive: ' . $entryName];
-                }
-            }
-            $phar->extractTo($tmpStage, null, true);
-
-            return $this->finalizeInstall($tmpStage, $type, $id, 'phar');
+            return $this->finalizeInstall($pkgRoot, $type, $id, 'phar');
         } catch (\Throwable $e) {
             return ['ok' => false, 'error' => $e->getMessage()];
         } finally {

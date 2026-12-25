@@ -59,18 +59,7 @@ final class BaseInstaller
                     $zip->extractTo($tmpDir);
                     $zip->close();
                 } else {
-                    $cmd = 'python3 -c ' . escapeshellarg(
-                        'import sys, zipfile; z=zipfile.ZipFile(sys.argv[1]); ' .
-                        'bad=[n for n in z.namelist() if ".." in n.replace("\\\\","/").split("/") or n.startswith(("/","\\\\"))]; ' .
-                        'sys.exit(2) if bad else z.extractall(sys.argv[2])'
-                    ) . ' ' . escapeshellarg($zipPath) . ' ' . escapeshellarg($tmpDir) . ' 2>&1';
-                    exec($cmd, $out, $rc);
-                    if ($rc === 2) {
-                        throw new RuntimeException('Unsafe path detected in zip archive.');
-                    }
-                    if ($rc !== 0) {
-                        throw new RuntimeException('Could not extract zip archive: ' . implode(' ', $out));
-                    }
+                    $this->extractZipPurePhp($zipPath, $tmpDir, $originalName);
                 }
             }
 
@@ -306,5 +295,94 @@ final class BaseInstaller
             $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
         }
         rmdir($dir);
+    }
+
+    /**
+     * Pure-PHP zero-dependency ZIP extractor fallback when ext-zip is not enabled.
+     */
+    private function extractZipPurePhp(string $zipPath, string $destDir, string $originalName): void
+    {
+        $data = @file_get_contents($zipPath);
+        if ($data === false || strlen($data) < 22) {
+            throw new RuntimeException('Could not open zip archive: ' . $originalName);
+        }
+
+        $eocdPos = strrpos($data, "\x50\x4b\x05\x06");
+        if ($eocdPos === false || strlen($data) - $eocdPos < 22) {
+            throw new RuntimeException('Could not open zip archive: ' . $originalName);
+        }
+
+        $eocd = unpack('vdisk/vdiskCd/ventriesDisk/ventriesTotal/VcdSize/VcdOffset/vcommentLen', substr($data, $eocdPos + 4, 18));
+        $cdOffset = (int) $eocd['cdOffset'];
+        $cdSize   = (int) $eocd['cdSize'];
+        $entries  = (int) $eocd['entriesTotal'];
+
+        if ($cdOffset < 0 || $cdOffset + $cdSize > strlen($data)) {
+            throw new RuntimeException('Corrupt central directory in zip archive: ' . $originalName);
+        }
+
+        $pos = $cdOffset;
+        for ($i = 0; $i < $entries; $i++) {
+            if ($pos + 46 > strlen($data) || substr($data, $pos, 4) !== "\x50\x4b\x01\x02") {
+                throw new RuntimeException('Invalid central directory entry in zip archive: ' . $originalName);
+            }
+
+            $hdr = unpack(
+                'vverMade/vverNeed/vflags/vmethod/vmtime/vmdate/Vcrc/VcompSize/VuncompSize/vnameLen/vextraLen/vcommentLen/vdiskStart/vinternAttr/VextAttr/VlocalOffset',
+                substr($data, $pos + 4, 42)
+            );
+
+            $nameLen    = (int) $hdr['nameLen'];
+            $extraLen   = (int) $hdr['extraLen'];
+            $commentLen = (int) $hdr['commentLen'];
+            $entryName  = substr($data, $pos + 46, $nameLen);
+            $pos += 46 + $nameLen + $extraLen + $commentLen;
+
+            $norm = str_replace('\\', '/', $entryName);
+            if (str_contains($norm, '..') || str_starts_with($norm, '/') || preg_match('/^[a-zA-Z]:/', $norm)) {
+                throw new RuntimeException('Unsafe path detected in zip archive: ' . $entryName);
+            }
+
+            $cleanRel = preg_replace('#^\./+#', '', $norm);
+            if ($cleanRel === '' || $cleanRel === '.') {
+                continue;
+            }
+
+            $targetPath = $destDir . '/' . rtrim($cleanRel, '/');
+            if (str_ends_with($norm, '/')) {
+                if (!is_dir($targetPath)) {
+                    mkdir($targetPath, 0775, true);
+                }
+                continue;
+            }
+
+            $localOffset = (int) $hdr['localOffset'];
+            if ($localOffset + 30 > strlen($data) || substr($data, $localOffset, 4) !== "\x50\x4b\x03\x04") {
+                throw new RuntimeException('Invalid local file header in zip archive: ' . $originalName);
+            }
+
+            $localHdr   = unpack('vver/vflags/vmethod/vmtime/vmdate/Vcrc/VcompSize/VuncompSize/vnameLen/vextraLen', substr($data, $localOffset + 4, 26));
+            $dataStart  = $localOffset + 30 + (int) $localHdr['nameLen'] + (int) $localHdr['extraLen'];
+            $compSize   = (int) $hdr['compSize'];
+            $method     = (int) $hdr['method'];
+            $compressed = substr($data, $dataStart, $compSize);
+
+            if ($method === 0) {
+                $content = $compressed;
+            } elseif ($method === 8) {
+                $content = @gzinflate($compressed);
+                if ($content === false) {
+                    throw new RuntimeException('Failed to inflate entry in zip archive: ' . $entryName);
+                }
+            } else {
+                throw new RuntimeException('Unsupported compression method (' . $method . ') in zip archive: ' . $entryName);
+            }
+
+            $parentDir = dirname($targetPath);
+            if (!is_dir($parentDir)) {
+                mkdir($parentDir, 0775, true);
+            }
+            file_put_contents($targetPath, $content);
+        }
     }
 }

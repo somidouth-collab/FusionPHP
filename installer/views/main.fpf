@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ default title "FusionPHP Installer" }}</title>
+    <link rel="stylesheet" href="/assets/css/fusionphpstyle.css">
+    {% if themeCss %}
+    <link rel="stylesheet" href="{{ url themeCss }}">
+    {% endif %}
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a class="navbar-brand" href="/">FusionPHP</a>
+            <ul class="navbar-nav">
+                <li><a class="nav-link active" href="/">Installer</a></li>
+            </ul>
+        </div>
+    </nav>
+    <main class="container mt-lg mb-xl">
+        {% yield content %}
+    </main>
+    <footer class="container border-top mt-xl p-md text-center text-muted">
+        <small>FusionPHP &middot; Native <code>fusionphpstyle.css</code> &amp; <code>.fpf</code> templates</small>
+    </footer>
+</body>
+</html>

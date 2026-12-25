@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ default title "FusionPHP Installer" }}</title>
+    <link rel="stylesheet" href="/assets/css/fusionphpstyle.css">
+    {% if themeCss %}
+    <link rel="stylesheet" href="{{ url themeCss }}">
+    {% endif %}
+    <script src="/assets/js/fusionphp.js" defer></script>
+    <script src="/assets/js/code.js" defer></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a class="navbar-brand" href="/">FusionPHP</a>
+            <button type="button" class="btn btn-sm btn-outline navbar-toggle" data-fusion-toggle="main-nav" aria-expanded="false" hidden>Menu</button>
+            <ul id="main-nav" class="navbar-nav" data-fusion-navbar>
+                <li><a class="nav-link" href="/">Home</a></li>
+                {% if showInstaller %}<li><a class="nav-link" href="/installer">Installer</a></li>{% endif %}
+                {% if themeCss %}
+                <li class="theme-switch-item">
+                    <input type="checkbox" id="fb-theme-toggle" class="theme-toggle-input">
+                    <label for="fb-theme-toggle" class="theme-toggle-label">
+                        <span class="theme-toggle-track"></span>
+                        <span class="theme-toggle-text-light">Light</span>
+                        <span class="theme-toggle-text-dark">Dark</span>
+                    </label>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </nav>
+    <main class="container mt-lg mb-xl">
+        {% yield content %}
+    </main>
+    <footer class="container border-top mt-xl p-md text-center text-muted">
+        <small>FusionPHP &middot; Native <code>fusionphpstyle.css</code> &amp; <code>.fpf</code> templates</small>
+    </footer>
+</body>
+</html>
+

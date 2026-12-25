@@ -1,0 +1,249 @@
+{% extends "main" %}
+{% block content %}
+{% if isUnlocked %}
+<header class="page-header mb-lg">
+    <div class="flex flex-wrap justify-between items-center gap-md">
+        <div>
+            <h1 class="mb-sm">Extension Hub</h1>
+            <p class="text-secondary mb-0">Bootstrap your base app, switch themes, and manage modular plugins.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-sm">
+            {% if baseApp %}
+            <span class="badge bg-success">App: {{ baseApp.name }} v{{ baseApp.version }}</span>
+            {% else %}
+            <span class="badge bg-warning">App: Not Installed</span>
+            {% endif %}
+            {% if activeTheme %}
+            <span class="badge bg-primary">Theme: {{ activeTheme }}</span>
+            {% else %}
+            <span class="badge">Theme: Default</span>
+            {% endif %}
+            <form method="post" action="/installer">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="installer_logout">
+                <button type="submit" class="btn btn-outline btn-sm">Lock</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+{% if message %}
+<div class="alert alert-info mb-lg">
+    {{ message }}
+</div>
+{% endif %}
+
+<section class="grid grid-cols-1 grid-cols-2-lg gap-lg mb-xl">
+    <article class="card">
+        <div class="card-header flex justify-between items-center gap-sm">
+            <h2 class="mb-0">Base Application</h2>
+            {% if baseApp %}
+            <span class="badge bg-success">Installed</span>
+            {% else %}
+            <span class="badge bg-warning">Not Installed</span>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% if baseApp %}
+            <p class="text-secondary">
+                <strong>{{ baseApp.name }}</strong> v{{ baseApp.version }} is installed
+                with database <code>{{ baseApp.db }}</code>.
+            </p>
+            <a class="btn btn-outline mb-md" href="/">Open App</a>
+            <div class="alert alert-warning mb-sm">
+                <strong>Warning:</strong> Removing the base app deletes all recorded app files and <code>storage/app.sqlite</code>.
+            </div>
+            <form method="post" action="/installer">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="remove_base">
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" name="confirm_remove" value="yes" required>
+                        I understand all installed app files and database data will be deleted.
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-danger">Remove Base App</button>
+            </form>
+            {% else %}
+            <p class="text-secondary">Choose a base app <code>.zip</code> package to extract into <code>app/</code> and record all files for clean uninstall later.</p>
+            <form method="post" action="/installer" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="install_base">
+                <div class="form-group">
+                    <input class="form-input" type="file" name="app_zip" accept=".zip" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Choose ZIP &amp; Install Base App</button>
+            </form>
+            {% endif %}
+        </div>
+    </article>
+
+    <article class="card">
+        <div class="card-header">
+            <h2 class="mb-0">Install or Update Package</h2>
+        </div>
+        <div class="card-body">
+            <p class="text-secondary">Upload a <code>.tar</code>, <code>.tar.gz</code>, or <code>.zip</code> archive with a valid <code>manifest.json</code> to install or update a plugin or theme.</p>
+            <form method="post" action="/installer" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="install">
+                <div class="form-group">
+                    <input class="form-input" type="file" id="package" name="package" accept=".tar,.gz,.tgz,.zip" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Upload &amp; Install / Update</button>
+            </form>
+        </div>
+    </article>
+</section>
+
+<section class="mb-xl">
+    <div class="flex justify-between items-center mb-md">
+        <h2 class="mb-0">Themes</h2>
+        <span class="badge">themes/</span>
+    </div>
+    <div class="grid grid-cols-1 grid-cols-2-md grid-cols-3-lg gap-md">
+        {% for theme in themes %}
+        <article class="card">
+            <div class="card-header flex justify-between items-center gap-sm">
+                <strong>{{ theme.name }}</strong>
+                {% if theme.active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge">v{{ default theme.version "1.0.0" }}</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <p class="text-secondary mb-0">{{ default theme.description "Custom FusionPHP theme package." }}</p>
+            </div>
+            <div class="card-footer flex justify-between items-center gap-sm">
+                <code class="text-muted">{{ theme.id }}</code>
+                <div class="flex gap-xs items-center">
+                    {% if theme.active %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="set_theme">
+                        <input type="hidden" name="id" value="">
+                        <button type="submit" class="btn btn-outline btn-sm">Deactivate</button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="set_theme">
+                        <input type="hidden" name="id" value="{{ theme.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="uninstall_theme">
+                        <input type="hidden" name="id" value="{{ theme.id }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Uninstall</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section>
+    <div class="flex justify-between items-center mb-md">
+        <h2 class="mb-0">Plugins</h2>
+        <span class="badge">plugins/</span>
+    </div>
+    <div class="grid grid-cols-1 grid-cols-2-md grid-cols-3-lg gap-md">
+        {% for plugin in plugins %}
+        <article class="card">
+            <div class="card-header flex justify-between items-center gap-sm">
+                <strong>{{ plugin.name }}</strong>
+                {% if plugin.active %}
+                <span class="badge bg-success">Enabled</span>
+                {% else %}
+                <span class="badge">Disabled</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <p class="text-secondary mb-0">{{ default plugin.description "Modular FusionPHP plugin." }}</p>
+            </div>
+            <div class="card-footer flex justify-between items-center gap-sm">
+                <code class="text-muted">{{ plugin.id }} &middot; v{{ default plugin.version "1.0.0" }}</code>
+                <div class="flex gap-xs items-center">
+                    {% if plugin.active %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="disable_plugin">
+                        <input type="hidden" name="id" value="{{ plugin.id }}">
+                        <button type="submit" class="btn btn-outline btn-sm">Disable</button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="enable_plugin">
+                        <input type="hidden" name="id" value="{{ plugin.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Enable</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="/installer">
+                        <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                        <input type="hidden" name="action" value="uninstall_plugin">
+                        <input type="hidden" name="id" value="{{ plugin.id }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Uninstall</button>
+                    </form>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+<section class="mt-xl">
+    <article class="card" style="max-width: 520px;">
+        <div class="card-header">
+            <h2 class="mb-0">Installer Security</h2>
+        </div>
+        <div class="card-body">
+            <p class="text-secondary">Change the password used to unlock the Extension Hub.</p>
+            <form method="post" action="/installer">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="change_installer_password">
+                <div class="form-group">
+                    <label class="form-label">Current Password</label>
+                    <input class="form-input" type="password" name="current_password" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">New Password (min 6 chars)</label>
+                    <input class="form-input" type="password" name="new_password" minlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Confirm New Password</label>
+                    <input class="form-input" type="password" name="confirm_password" minlength="6" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Update Installer Password</button>
+            </form>
+        </div>
+    </article>
+</section>
+{% else %}
+<section class="container" style="max-width: 440px;">
+    <article class="card">
+        <div class="card-header">
+            <h2 class="mb-0">Protected Installer</h2>
+        </div>
+        <div class="card-body">
+            <p class="text-secondary">Enter the installer password to manage base apps, plugins, and themes. Default: <code>admin1234</code></p>
+            {% if message %}
+            <div class="alert alert-danger mb-md">{{ message }}</div>
+            {% endif %}
+            <form method="post" action="/installer">
+                <input type="hidden" name="csrf_token" value="{{ csrfToken }}">
+                <input type="hidden" name="action" value="installer_login">
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input class="form-input" type="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Unlock Installer</button>
+            </form>
+        </div>
+    </article>
+</section>
+{% endif %}
+{% endblock %}

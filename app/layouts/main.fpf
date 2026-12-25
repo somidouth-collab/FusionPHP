@@ -21,12 +21,10 @@
                 {% if showInstaller %}<li><a class="nav-link" href="/installer">Installer</a></li>{% endif %}
                 {% if themeCss %}
                 <li class="theme-switch-item">
-                    <input type="checkbox" id="fb-theme-toggle" class="theme-toggle-input">
-                    <label for="fb-theme-toggle" class="theme-toggle-label">
-                        <span class="theme-toggle-track"></span>
-                        <span class="theme-toggle-text-light">Light</span>
-                        <span class="theme-toggle-text-dark">Dark</span>
-                    </label>
+                    <button type="button" id="fb-theme-toggle" class="theme-toggle-btn" aria-label="Toggle color theme" aria-pressed="false">
+                        <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+                        <span class="theme-toggle-label-text">Dark</span>
+                    </button>
                 </li>
                 {% endif %}
             </ul>

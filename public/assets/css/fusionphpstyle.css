@@ -1192,3 +1192,61 @@ dialog.modal-dialog {
 dialog.modal-dialog::backdrop {
   background: rgb(0 0 0 / 55%);
 }
+
+/* Theme Toggle Button */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.45);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+}
+.theme-toggle-btn:hover {
+  border-color: rgba(148, 163, 184, 0.65);
+  background: rgba(30, 41, 59, 0.75);
+}
+.theme-toggle-btn:active {
+  transform: scale(0.97);
+}
+.theme-toggle-track {
+  position: relative;
+  display: inline-block;
+  width: 2rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: #64748b;
+  transition: background-color 0.2s ease;
+}
+.theme-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: #f8fafc;
+  transition: transform 0.2s ease;
+}
+.theme-toggle-btn.is-dark .theme-toggle-track {
+  background: #3b82f6;
+}
+.theme-toggle-btn.is-dark .theme-toggle-thumb {
+  transform: translateX(0.9rem);
+}
+:root[data-theme="light"] .theme-toggle-btn {
+  background: rgba(241, 245, 249, 0.9);
+  border-color: rgba(100, 116, 139, 0.35);
+  color: #0f172a;
+}
+:root[data-theme="light"] .theme-toggle-btn:hover {
+  background: #e2e8f0;
+}

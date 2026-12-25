@@ -222,15 +222,33 @@ final class ExtensionManager
 
         try {
             $phar = new \PharData($tmpWithExt);
-            $basePrefix = 'phar://' . str_replace('\\', '/', $phar->getPathName()) . '/';
-            foreach (new \RecursiveIteratorIterator($phar, \RecursiveIteratorIterator::SELF_FIRST) as $entry) {
-                $full = str_replace('\\', '/', $entry->getPathName());
-                $rel = str_starts_with($full, $basePrefix) ? substr($full, strlen($basePrefix)) : $entry->getFilename();
-                if (str_contains($rel, '..') || str_starts_with($rel, '/') || str_starts_with($rel, '\\')) {
+            $it = new \RecursiveIteratorIterator($phar, \RecursiveIteratorIterator::SELF_FIRST);
+            foreach ($it as $entry) {
+                $rel = str_replace('\\', '/', (string) $it->getSubPathName());
+                if (str_contains($rel, '..') || str_starts_with($rel, '/')) {
                     return ['ok' => false, 'error' => 'Unsafe path detected in archive: ' . $rel];
                 }
             }
-            $phar->extractTo($tmpStage, null, true);
+            $it2 = new \RecursiveIteratorIterator($phar, \RecursiveIteratorIterator::SELF_FIRST);
+            foreach ($it2 as $entry) {
+                $rel = str_replace('\\', '/', (string) $it2->getSubPathName());
+                $rel = preg_replace('#^\./+#', '', $rel);
+                if ($rel === '' || $rel === '.') {
+                    continue;
+                }
+                $target = $tmpStage . '/' . $rel;
+                if ($entry->isDir()) {
+                    if (!is_dir($target)) {
+                        mkdir($target, 0775, true);
+                    }
+                } else {
+                    $parent = dirname($target);
+                    if (!is_dir($parent)) {
+                        mkdir($parent, 0775, true);
+                    }
+                    copy($entry->getPathName(), $target);
+                }
+            }
 
             $pkgRoot = $tmpStage;
             if (!is_file($pkgRoot . '/manifest.json')) {
